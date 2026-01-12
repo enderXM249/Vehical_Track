@@ -1,0 +1,80 @@
+<!-- /ui/camera.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Phone Camera</title>
+</head>
+<body>
+  <h3>Phone Camera</h3>
+  <video id="local" autoplay playsinline muted></video>
+
+  <script>
+    /* ================= WS ================= */
+
+    const WS_URL =
+      location.protocol === "https:"
+        ? `wss://${location.host}`
+        : `ws://${location.host}`;
+
+    const ws = new WebSocket(WS_URL);
+
+    /* ================= WEBRTC (PHONE) ================= */
+
+    const pc = new RTCPeerConnection({
+      iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
+    });
+
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ role: "phone" }));
+    };
+
+    pc.onicecandidate = e => {
+      if (e.candidate) {
+        ws.send(JSON.stringify({
+          type: "ice",
+          to: "viewer",
+          candidate: e.candidate
+        }));
+      }
+    };
+
+    ws.onmessage = async e => {
+      const msg = JSON.parse(e.data);
+
+      if (msg.type === "answer") {
+        await pc.setRemoteDescription(msg.answer);
+      }
+
+      if (msg.type === "ice") {
+        await pc.addIceCandidate(msg.candidate);
+      }
+    };
+
+    /* ================= MEDIA + OFFER ================= */
+
+    navigator.mediaDevices.getUserMedia({ video: true })
+      .then(async stream => {
+        const localVideo = document.getElementById("local");
+        localVideo.srcObject = stream;
+
+        stream.getTracks().forEach(track =>
+          pc.addTrack(track, stream)
+        );
+
+        // IMPORTANT: offer AFTER tracks exist
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+
+        ws.send(JSON.stringify({
+          type: "offer",
+          offer
+        }));
+      })
+      .catch(err => {
+        console.error("Camera error:", err);
+        alert("Camera access failed");
+      });
+  </script>
+</body>
+</html>

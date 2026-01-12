@@ -1,0 +1,12 @@
+{
+  "name": "telemetry-relay",
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "dotenv": "^17.2.3",
+    "express": "^5.2.1",
+    "mqtt": "^5.0.0",
+    "websocket": "^1.0.35",
+    "ws": "^8.0.0"
+  }
+}
